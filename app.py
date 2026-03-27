@@ -1,26 +1,83 @@
 import streamlit as st
 import pandas as pd
+import altair as alt
 
-st.title("📊 Sales Dashboard")
+# SAYFA AYARI (EN ÜSTTE OLMAK ZORUNDA)
+st.set_page_config(page_title="Sales Dashboard", layout="wide")
 
-# Veri oku
+# STYLE
+st.markdown("""
+    <style>
+    .main {
+        background-color: #0E1117;
+    }
+    h1 {
+        color: #00FFAA;
+        text-align: center;
+    }
+    </style>
+""", unsafe_allow_html=True)
+
+st.title("🚀 Advanced Sales Dashboard")
+
+# VERİYİ OKU
 df = pd.read_csv("sales.csv")
 
-# Sidebar filtre
-st.sidebar.header("Filter")
+# TARİH FORMATLA
+df["date"] = pd.to_datetime(df["date"])
+
+# SIDEBAR
+st.sidebar.header("Filters")
 
 city = st.sidebar.selectbox("Select City", df["city"].unique())
+product = st.sidebar.selectbox("Select Product", df["product"].unique())
 
-filtered_df = df[df["city"] == city]
+date_range = st.sidebar.date_input(
+    "Select Date Range",
+    [df["date"].min(), df["date"].max()]
+)
 
-# Toplam satış
+# FİLTRELE
+filtered_df = df[
+    (df["city"] == city) &
+    (df["product"] == product) &
+    (df["date"] >= pd.to_datetime(date_range[0])) &
+    (df["date"] <= pd.to_datetime(date_range[1]))
+]
+
+# KPI
 total_sales = filtered_df["sales"].sum()
-st.metric("Total Sales", total_sales)
+avg_sales = filtered_df["sales"].mean()
 
-# Grafik
-st.subheader("Sales by Product")
-st.bar_chart(filtered_df.groupby("product")["sales"].sum())
+col1, col2 = st.columns(2)
 
-# Veri göster
-st.subheader("Data")
-st.write(filtered_df)
+col1.metric("💰 Total Sales", f"{int(total_sales):,} ₺")
+col2.metric("📈 Avg Sales", f"{int(avg_sales):,} ₺" if not pd.isna(avg_sales) else "0 ₺")
+
+# BAR CHART (ALTair)
+st.subheader("📊 Sales by Product")
+
+bar_chart = alt.Chart(filtered_df).mark_bar(color="#00FFAA").encode(
+    x="product",
+    y="sales"
+)
+
+st.altair_chart(bar_chart, use_container_width=True)
+
+# LINE CHART
+st.subheader("📈 Sales Over Time")
+st.line_chart(filtered_df.set_index("date")["sales"])
+
+# PIE CHART
+st.subheader("📊 Sales Distribution")
+
+pie_chart = alt.Chart(filtered_df).mark_arc().encode(
+    theta="sales",
+    color="product"
+)
+
+st.altair_chart(pie_chart, use_container_width=True)
+
+# TABLE
+st.subheader("📋 Filtered Data")
+st.dataframe(filtered_df)
